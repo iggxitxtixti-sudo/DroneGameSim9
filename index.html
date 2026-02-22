@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>FPV: NEON HORIZON</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        /* --- DESIGN SYSTEM --- */
+        :root {
+            --bg-deep: #0b0d12;
+            --card-bg: linear-gradient(160deg, rgba(40, 44, 60, 0.7) 0%, rgba(20, 22, 30, 0.8) 100%);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --neon-cyan: #00f0ff;
+            --neon-blue: #2d6cdf;
+            --neon-purple: #bd00ff;
+            --text-main: #ffffff;
+            --text-muted: rgba(255, 255, 255, 0.5);
+            --glass-blur: blur(24px);
+            --radius-lg: 32px;
+            --radius-md: 24px;
+            --shadow-card: 0 20px 40px -10px rgba(0,0,0,0.6);
+            --glow-active: 0 0 20px rgba(0, 240, 255, 0.4);
+        }
+
+        html, body { 
+            width: 100%; height: 100%; margin: 0; padding: 0; 
+            overflow: hidden; background: var(--bg-deep); 
+            font-family: 'Inter', sans-serif; 
+            user-select: none; touch-action: none; color: var(--text-main);
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+
+        /* --- LOADER --- */
+        #loader {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-deep); z-index: 9999; 
+            display: flex; flex-direction: column; 
+            justify-content: center; align-items: center;
+            transition: opacity 1.2s;
+        }
+        .brand-text {
+            font-weight: 800; font-size: 48px; letter-spacing: -2px;
+            background: linear-gradient(135deg, #fff 0%, var(--neon-cyan) 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            margin-bottom: 20px; text-align: center;
+            text-shadow: 0 10px 30px rgba(0, 240, 255, 0.2);
+        }
+        .loader-bar {
+            width: 200px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden;
+        }
+        .loader-fill {
+            width: 0%; height: 100%; background: var(--neon-cyan);
+            animation: load 2s ease-in-out forwards;
+            box-shadow: 0 0 10px var(--neon-cyan);
+        }
+        @keyframes load { 0%{width:0%} 100%{width:100%} }
+
+        /* --- MENU (DASHBOARD STYLE) --- */
+        #menu { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            background: radial-gradient(circle at 50% 100%, #1a2035 0%, #000 80%);
+            z-index: 100; display: none; 
+            flex-direction: column; justify-content: center; align-items: center; 
+        }
+
+        .menu-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            width: 340px;
+        }
+
+        .menu-header {
+            grid-column: span 2;
+            margin-bottom: 10px;
+        }
+        .menu-title { font-size: 28px; font-weight: 600; letter-spacing: -0.5px; }
+        .menu-subtitle { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+
+        /* The Card Button Style */
+        .btn {
+            position: relative;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: var(--radius-md);
+            padding: 20px;
+            display: flex; flex-direction: column; justify-content: space-between;
+            height: 120px; cursor: pointer;
+            backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+            box-shadow: var(--shadow-card);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s;
+            overflow: hidden;
+        }
+        .btn:active { transform: scale(0.96); }
+        
+        /* Neon glow effect on hover/active */
+        .btn::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at top left, rgba(0, 240, 255, 0.1), transparent 60%);
+            opacity: 0; transition: 0.3s;
+        }
+        .btn:hover::before { opacity: 1; }
+
+        .btn.story { grid-column: span 2; height: 140px; background: linear-gradient(160deg, rgba(45, 108, 223, 0.2) 0%, rgba(20, 22, 30, 0.9) 100%); border-color: rgba(45, 108, 223, 0.3); }
+        .btn.story .btn-icon { background: linear-gradient(135deg, var(--neon-blue), #8f00ff); box-shadow: 0 10px 20px rgba(45, 108, 223, 0.4); }
+
+        .btn-icon {
+            width: 48px; height: 48px; border-radius: 16px;
+            background: rgba(255,255,255,0.05);
+            display: flex; justify-content: center; align-items: center;
+            font-size: 22px; margin-bottom: 10px;
+            box-shadow: inset 0 1px 1px rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        .btn-content { z-index: 2; }
+        .btn-txt { font-weight: 600; font-size: 16px; margin-bottom: 4px; }
+        .btn-sub-txt { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+
+        /* Toggle Button Look for smaller options */
+        .btn-sm {
+            height: auto; padding: 16px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px;
+        }
+        .btn-sm .btn-icon { width: 36px; height: 36px; font-size: 16px; margin-bottom: 0; border-radius: 12px; }
+
+        /* --- HUD --- */
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        #hud { display: none; width: 100%; height: 100%; }
+
+        /* Top Status Bar (Like the image header) */
+        .status-bar {
+            pointer-events: auto;
+            position: absolute; top: 20px; left: 20px; right: 20px;
+            display: flex; justify-content: space-between; align-items: flex-start;
+        }
+
+        .hud-card {
+            background: rgba(15, 18, 24, 0.65);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 20px;
+            padding: 6px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            display: flex; align-items: center; gap: 10px;
+        }
+
+        .profile-btn {
+            width: 44px; height: 44px; border-radius: 14px;
+            background: rgba(255,255,255,0.05);
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; font-size: 18px; color: var(--text-muted);
+            transition: 0.2s;
+        }
+        .profile-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+
+        /* Central Widget */
+        .dynamic-island {
+            background: #000;
+            border-radius: 24px;
+            height: 48px;
+            padding: 0 20px;
+            display: flex; align-items: center; gap: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .mode-ind { font-size: 11px; font-weight: 700; color: var(--neon-cyan); letter-spacing: 1px; }
+        .sep { width: 1px; height: 16px; background: rgba(255,255,255,0.2); }
+        .stat-val { font-size: 14px; font-weight: 600; font-feature-settings: "tnum"; min-width: 30px; text-align: right; }
+        .stat-unit { font-size: 10px; color: var(--text-muted); margin-left: 2px; }
+
+        /* Power Switch */
+        .power-wrapper {
+            pointer-events: auto;
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+            background: rgba(20, 20, 20, 0.6);
+            backdrop-filter: blur(20px);
+            padding: 6px 6px 6px 20px;
+            border-radius: 40px;
+            display: flex; align-items: center; gap: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .power-label { font-size: 12px; font-weight: 600; color: rgba(255,255,255,0.6); letter-spacing: 1px; }
+
+        .switch { position: relative; display: inline-block; width: 50px; height: 28px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
+            background-color: #333; transition: .4s; border-radius: 34px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .slider:before {
+            position: absolute; content: ""; height: 22px; width: 22px; left: 3px; bottom: 3px;
+            background-color: white; transition: .4s; border-radius: 50%;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+        input:checked + .slider { background-color: var(--neon-cyan); }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        /* JOYSTICKS */
+        #controls-normal { pointer-events: auto; display: block; }
+        
+        .stick-zone { 
+            position: absolute; bottom: 60px; width: 160px; height: 160px; 
+            border-radius: 50%; 
+            background: radial-gradient(circle, rgba(255,255,255,0.02) 0%, transparent 70%);
+            border: 1px solid rgba(255,255,255,0.05);
+            background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='100' ry='100' stroke='rgba(255,255,255,0.1)' stroke-width='1' stroke-dasharray='10%2c 10' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e");
+        }
+        
+        .stick-knob { 
+            position: absolute; top: 40px; left: 40px; width: 80px; height: 80px; 
+            background: linear-gradient(145deg, rgba(50, 55, 70, 0.9), rgba(30, 35, 45, 0.9));
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 50%; 
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5), inset 0 2px 2px rgba(255,255,255,0.2);
+        }
+        .stick-knob::after {
+            content:''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 12px; height: 12px; background: var(--neon-cyan); border-radius: 50%;
+            box-shadow: 0 0 15px var(--neon-cyan);
+        }
+
+        #stick-l { left: 40px; } #stick-r { right: 40px; }
+
+        /* Action Buttons */
+        .action-group {
+            position: absolute; top: 100px; right: 20px; display: flex; flex-direction: column; gap: 15px;
+        }
+
+        .hud-btn-sq {
+            pointer-events: auto; width: 50px; height: 50px; border-radius: 16px;
+            background: rgba(30,35,45,0.8); backdrop-filter: blur(15px);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: var(--text-main); display: flex; justify-content: center; align-items: center;
+            font-size: 20px; cursor: pointer; transition: 0.2s;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+        }
+        .hud-btn-sq:active { transform: scale(0.92); background: #fff; color: #000; }
+
+        #btn-fire { 
+            pointer-events: auto; position: absolute; bottom: 200px; right: 30px; 
+            width: 70px; height: 70px; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; 
+            cursor: pointer; transition: 0.1s;
+        }
+        .fire-inner { 
+            width: 60px; height: 60px; 
+            background: rgba(255, 50, 50, 0.1);
+            border: 2px solid #ff3b30; border-radius: 50%; transition: 0.2s; 
+            box-shadow: 0 0 20px rgba(255, 59, 48, 0.2);
+            display: flex; justify-content: center; align-items: center;
+        }
+        .fire-inner::before {
+            content:''; width: 30px; height: 30px; background: #ff3b30; border-radius: 50%;
+        }
+        #btn-fire:active .fire-inner { transform: scale(0.9); background: #ff3b30; }
+
+        /* Warnings & Popups */
+        #damage-warning {
+            position: absolute; top: 150px; left: 50%; transform: translateX(-50%);
+            color: var(--text-main); font-weight: 700; font-size: 14px;
+            background: rgba(255, 59, 48, 0.85); padding: 12px 24px; border-radius: 16px;
+            display: none; backdrop-filter: blur(10px);
+            box-shadow: 0 10px 30px rgba(255, 59, 48, 0.4); border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        #cam-container { 
+            position: absolute; top: 100px; left: 50%; transform: translateX(-50%); 
+            width: 220px; height: 160px; 
+            border-radius: 24px; overflow: hidden; z-index: 50; display: none; 
+            background: #000; border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+        }
+        #webcam { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: 0.9; }
+        #cam-dot { position: absolute; width: 12px; height: 12px; background: var(--neon-cyan); border-radius: 50%; top: 50%; left: 50%; transform: translate(-50%, -50%); border: 2px solid #fff; box-shadow: 0 0 10px var(--neon-cyan); }
+        
+        #calib-layer { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(10,12,16,0.9); z-index: 200; display: none; 
+            flex-direction: column; justify-content: center; align-items: center; 
+            backdrop-filter: blur(40px); 
+        }
+
+        #mission-complete {
+            display: none; position: absolute; inset: 0; background: rgba(0,0,0,0.8);
+            flex-direction: column; justify-content: center; align-items: center; z-index: 200;
+        }
+        
+        #crash-overlay { display: none; position: absolute; inset:0; background:rgba(200, 20, 20, 0.2); backdrop-filter: blur(5px); z-index:50; flex-direction:column; align-items:center; justify-content:center;}
+        #glitch-overlay { display: none; position: absolute; inset:0; background: repeating-linear-gradient(0deg, rgba(0,240,255,0.1), rgba(0,240,255,0.1) 2px, transparent 2px, transparent 4px); z-index: 40; pointer-events: none; mix-blend-mode: overlay; }
+        
+        #tracker-lock {
+            position: absolute; width: 60px; height: 60px; border: 2px dashed var(--neon-cyan); border-radius: 12px;
+            top: 50%; left: 50%; transform: translate(-50%, -50%); display: none;
+            box-shadow: 0 0 20px var(--neon-cyan);
+            animation: pulse-lock 0.5s infinite alternate;
+        }
+        @keyframes pulse-lock { from{opacity:0.5; transform: translate(-50%,-50%) scale(1);} to{opacity:1; transform: translate(-50%,-50%) scale(1.1);} }
+
+        #obj-display { display: none; align-items: center; gap: 10px; }
+        #obj-text { font-size: 10px; font-weight: 700; color: #ffcc00; text-transform: uppercase; letter-spacing: 1px; }
+
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>const Noise={get:(x,z)=>Math.sin(x*0.01)*Math.cos(z*0.01)*30+Math.sin(x*0.03+z*0.03)*10};</script>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="brand-text">NEON OS</div>
+        <div class="loader-bar"><div class="loader-fill"></div></div>
+        <div style="font-size:10px; opacity:0.4; margin-top:15px; letter-spacing: 2px;">SYSTEM INITIALIZING</div>
+    </div>
+
+    <div id="menu">
+        <div class="menu-grid">
+            <div class="menu-header">
+                <div class="menu-title">Select Mode</div>
+                <div class="menu-subtitle">System Ready. Pilot Awaiting Input.</div>
+            </div>
+
+            <div class="btn story" onclick="startGame('story')">
+                <div class="btn-content">
+                    <div class="btn-icon">💠</div>
+                    <div class="btn-txt">Story Campaign</div>
+                    <div class="btn-sub-txt">Defend Base • 3 Missions</div>
+                </div>
+            </div>
+
+            <div class="btn" onclick="startGame('normal')">
+                <div class="btn-content">
+                    <div class="btn-icon">🛸</div>
+                    <div class="btn-txt">Free Flight</div>
+                    <div class="btn-sub-txt">Open World</div>
+                </div>
+            </div>
+
+            <div class="btn" onclick="startGyroMode()">
+                <div class="btn-content">
+                    <div class="btn-icon">📲</div>
+                    <div class="btn-txt">Gyro Pro</div>
+                    <div class="btn-sub-txt">Tilt Control</div>
+                </div>
+            </div>
+
+            <div class="btn btn-sm" style="grid-column: span 2;" onclick="startCalibration('hand')">
+                <div class="btn-icon">🖐️</div>
+                <div>
+                    <div class="btn-txt" style="margin:0;">Hand Gestures</div>
+                    <div class="btn-sub-txt">Experimental Tracking</div>
+                </div>
+            </div>
+            
+            <div class="btn btn-sm" style="grid-column: span 2;" onclick="startCalibration('head')">
+                <div class="btn-icon">🙂</div>
+                <div>
+                    <div class="btn-txt" style="margin:0;">Head Track</div>
+                    <div class="btn-sub-txt">Face Movement</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="calib-layer">
+        <div style="width: 320px; padding: 40px 20px; background: #111; border-radius: 32px; border: 1px solid rgba(255,255,255,0.1); text-align: center;">
+            <div id="calib-step" style="font-size:24px; color:var(--neon-cyan); font-weight:800; letter-spacing: -1px;">CALIBRATING</div>
+            <div id="calib-status" style="margin-top:10px; color:rgba(255,255,255,0.55); font-size: 14px;">Center face in camera view</div>
+            <div class="loader-bar" style="margin: 20px auto; width: 100px;"><div class="loader-fill" style="animation-duration: 4s;"></div></div>
+        </div>
+    </div>
+
+    <div id="crash-overlay">
+        <h1 style="color:white; font-size:40px; text-shadow: 0 0 20px red;">SYSTEM FAILURE</h1>
+        <div class="btn" onclick="location.reload()" style="background:white; color:black; width:150px; height: 50px; justify-content:center; align-items: center; border-radius: 30px;">REBOOT</div>
+    </div>
+    <div id="glitch-overlay"></div>
+
+    <div id="ui-layer">
+        
+        <div class="status-bar">
+            <div class="hud-card" id="btn-exit" onclick="goToMenu()">
+                <div class="profile-btn">✕</div>
+            </div>
+
+            <div class="dynamic-island" id="hud-top">
+                <span id="mode-badge" class="mode-ind">MANUAL</span>
+                <div class="sep"></div>
+                <div style="display:flex; align-items:baseline;">
+                    <span class="stat-val" id="speed-stat">0</span>
+                    <span class="stat-unit">KTS</span>
+                </div>
+                
+                <div id="obj-display">
+                    <div class="sep"></div>
+                    <span id="obj-text">OBJ: NONE</span>
+                </div>
+            </div>
+
+            <div class="hud-card" style="padding: 6px 12px;">
+                <div style="width:8px; height:8px; background:#32d74b; border-radius:50%; box-shadow: 0 0 8px #32d74b;"></div>
+            </div>
+        </div>
+
+        <div id="tracker-lock"></div>
+
+        <div id="cam-container">
+            <video id="webcam" autoplay playsinline muted></video>
+            <div id="cam-dot"></div>
+        </div>
+
+        <div id="hud">
+            
+            <div class="action-group">
+                <div id="btn-cam" class="hud-btn-sq" onclick="toggleCamera()">🎥</div>
+            </div>
+
+            <div id="damage-warning">⚠ PROXIMITY ALERT</div>
+            
+            <div class="power-wrapper" id="power-container">
+                <span class="power-label">ENGINES</span>
+                <label class="switch">
+                    <input type="checkbox" id="power-switch" onchange="togglePower()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            
+            <div id="controls-normal">
+                <div class="stick-zone" id="stick-l"><div class="stick-knob" id="knob-l"></div></div>
+                <div class="stick-zone" id="stick-r"><div class="stick-knob" id="knob-r"></div></div>
+            </div>
+            
+            <div id="btn-fire" onmousedown="fireWeapon()" ontouchstart="fireWeapon()">
+                <div class="fire-inner"></div>
+            </div>
+        </div>
+
+        <div id="mission-complete">
+            <div style="font-size: 40px; font-weight: 900; color: var(--neon-cyan); margin-bottom: 20px; text-shadow: 0 0 30px var(--neon-cyan);">MISSION CLEAR</div>
+            <div class="btn" onclick="goToMenu()" style="width:200px; height: 60px; justify-content:center; align-items: center; border-radius: 30px; background: var(--text-main); color: #000;">Return to Base</div>
+        </div>
+    </div>
+
+    <canvas id="motionCanvas" style="display:none;"></canvas>
+
+    <script>
+        /* --- GLOBALS --- */
+        let scene, camera, renderer, drone;
+        let props = [];
+        let waterMesh, terrainMesh, cloudGroup, baseGroup;
+        let isFPV = true; // Default to FPV now
+        let isMotorOn = false; 
+        
+        let velocity = new THREE.Vector3();
+        let angularVel = new THREE.Vector3();
+        let input = { t:0, y:0, p:0, r:0 };
+        // Keyboard specific state
+        let keyState = { t:0, y:0, p:0, r:0 };
+
+        let activeMode = 'normal';
+        let projectiles = [];
+        let crashState = 0;
+        let lavaMesh, lavaLight;
+
+        let video, motionCanvas, motionCtx, prevFrameData, motionX=0, motionY=0;
+        let calibState = 0; let calibTimer = 0;
+
+        let storyStage = 0;
+        let waypoint = new THREE.Vector3();
+        let waypointMesh, bossCore;
+        let enemies = [];
+        
+        // NPC SWARM VARS
+        let npcMesh, npcData = []; // Instanced Mesh
+        let npcStars, npcStarsPos; // Points
+        const NPC_COUNT_MESH = 4000;
+        const NPC_COUNT_STARS = 96000;
+
+        const WATER_LEVEL = 10;
+        const MAP_SIZE = 4000;
+        const BASE_X = -1200; 
+        const BASE_Z = -1200; 
+
+        let gyroOffset = { beta: null, gamma: null };
+        let targetInput = { p: 0, r: 0 }; 
+        let currentInput = { p: 0, r: 0 };
+
+        window.onload = function() {
+            setTimeout(() => {
+                document.getElementById('loader').style.opacity = 0;
+                document.getElementById('menu').style.display = 'flex';
+                setTimeout(() => document.getElementById('loader').style.display='none', 1200);
+            }, 2000);
+            init3D();
+            setupKeyboardControls(); // Initialize Keyboard
+        };
+
+        function togglePower() {
+            const sw = document.getElementById('power-switch');
+            if(sw.checked !== isMotorOn) { isMotorOn = sw.checked; }
+            // Ensure switch visual matches state if toggled via key
+            sw.checked = isMotorOn; 
+            document.getElementById('damage-warning').style.display = 'none';
+            if(isMotorOn) {
+                if(velocity.length() < 0.5) {
+                    drone.rotation.set(0, drone.rotation.y, 0); 
+                    drone.position.y += 2.0;
+                    angularVel.set(0,0,0);
+                }
+            }
+        }
+
+        function goToMenu() {
+            document.getElementById('hud').style.display = 'none';
+            document.getElementById('menu').style.display = 'flex';
+            document.getElementById('cam-container').style.display = 'none';
+            document.getElementById('mission-complete').style.display = 'none';
+            isMotorOn = false; 
+            document.getElementById('power-switch').checked = false;
+            window.removeEventListener('deviceorientation', handleGyro);
+        }
+
+        function startGyroMode() {
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                DeviceOrientationEvent.requestPermission().then(r => { if(r==='granted') startGame('gyro'); }).catch(console.error);
+            } else { startGame('gyro'); }
+        }
+
+        function handleGyro(e) {
+            if(activeMode !== 'gyro') return;
+            if(gyroOffset.beta === null) { gyroOffset.beta = e.beta; gyroOffset.gamma = e.gamma; return; }
+            const isLandscape = window.innerWidth > window.innerHeight;
+            let rawPitch = isLandscape ? e.gamma - gyroOffset.gamma : e.beta - gyroOffset.beta;
+            let rawRoll = isLandscape ? e.beta - gyroOffset.beta : e.gamma - gyroOffset.gamma;
+            if(Math.abs(rawPitch) < 2) rawPitch = 0;
+            if(Math.abs(rawRoll) < 2) rawRoll = 0;
+            targetInput.p = Math.max(-1, Math.min(1, rawPitch / 30)); 
+            targetInput.r = Math.max(-1, Math.min(1, rawRoll / 30));
+        }
+
+        function startGame(mode) {
+            activeMode = mode;
+            gyroOffset = { beta: null, gamma: null }; 
+            input = {t:0,y:0,p:0,r:0};
+            crashState = 0;
+            document.getElementById('crash-overlay').style.display='none';
+            document.getElementById('glitch-overlay').style.display='none';
+
+            document.getElementById('menu').style.display = 'none';
+            document.getElementById('hud').style.display = 'block';
+            document.getElementById('hud-top').style.display = 'flex';
+            document.getElementById('damage-warning').style.display = 'none';
+            document.getElementById('obj-display').style.display = 'none';
+            
+            if(mode === 'gyro') {
+                window.addEventListener('deviceorientation', handleGyro);
+                document.getElementById('mode-badge').innerText = "GYRO PRO";
+                document.getElementById('stick-r').style.display = 'none';
+            } else {
+                document.getElementById('mode-badge').innerText = mode === 'story' ? "STORY" : "MANUAL";
+                document.getElementById('stick-r').style.display = 'block';
+            }
+
+            resetDrone();
+
+            if(mode === 'story') {
+                document.getElementById('obj-display').style.display = 'flex';
+                storyStage = 1;
+                spawnWaypoint(new THREE.Vector3(BASE_X, 80, BASE_Z));
+                setObjective("LOCATE MILITARY BASE");
+            }
+        }
+
+        function resetDrone() {
+            velocity.set(0,0,0); angularVel.set(0,0,0);
+            if(activeMode === 'story') {
+                 drone.position.set(0, 450, 0); // Start high above volcano
+            } else {
+                 drone.position.set(BASE_X, 40, BASE_Z); 
+            }
+            drone.rotation.set(0,0,0);
+            enemies.forEach(e => scene.remove(e.mesh)); enemies = [];
+            if(bossCore) { scene.remove(bossCore); bossCore=null; }
+            if(waypointMesh) { scene.remove(waypointMesh); waypointMesh=null; }
+        }
+
+        function setObjective(txt) { document.getElementById('obj-text').innerText = txt; }
+
+        async function startCalibration(mode) {
+            activeMode = mode;
+            document.getElementById('menu').style.display = 'none';
+            document.getElementById('calib-layer').style.display = 'flex';
+            document.getElementById('cam-container').style.display = 'block';
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: "user" } });
+                video = document.getElementById('webcam'); video.srcObject = stream; await video.play();
+                motionCanvas = document.getElementById('motionCanvas'); motionCtx = motionCanvas.getContext('2d');
+                calibState = 1; setInterval(() => { processMotion(); if(calibState<4) runCalib(); }, 80);
+            } catch(e) { alert("Camera Error"); location.reload(); }
+        }
+
+        function runCalib() {
+            if(calibState===1 && Math.abs(motionX)<0.2) { calibTimer++; if(calibTimer>20){ calibState=2; calibTimer=0; document.getElementById('calib-step').innerText="TURN LEFT"; } }
+            else if(calibState===2 && motionX>0.5) { calibTimer++; if(calibTimer>15){ calibState=3; calibTimer=0; document.getElementById('calib-step').innerText="TURN RIGHT"; } }
+            else if(calibState===3 && motionX<-0.5) { calibTimer++; if(calibTimer>15){ calibState=4; document.getElementById('calib-layer').style.display='none'; startGame(activeMode); } }
+            else calibTimer=0;
+        }
+
+        function processMotion() {
+            if (!video || video.readyState !== 4) return;
+            motionCanvas.width = 100; motionCanvas.height = 75;
+            motionCtx.drawImage(video, 0, 0, 100, 75);
+            const frame = motionCtx.getImageData(0, 0, 100, 75);
+            let sumX = 0, sumY = 0, count = 0;
+            if (prevFrameData) {
+                for (let i = 0; i < frame.data.length; i += 16) {
+                    if (Math.abs(frame.data[i] - prevFrameData.data[i]) > 25) {
+                        sumX += (i / 4) % 100; sumY += Math.floor((i / 4) / 100); count++;
+                    }
+                }
+            }
+            prevFrameData = frame;
+            if (count > 5) {
+                const tx = -((sumX / count) / 100 - 0.5) * 3; const ty = -((sumY / count) / 75 - 0.5) * 3;
+                motionX += (tx - motionX) * 0.2; motionY += (ty - motionY) * 0.2;
+                document.getElementById('cam-dot').style.left = (50 + motionX * 40) + '%';
+                document.getElementById('cam-dot').style.top = (50 + motionY * 40) + '%';
+                if(calibState===4){ input.y = motionX; input.p = motionY; input.r = motionX * 0.5; input.t = 0.5; isMotorOn=true; }
+            }
+        }
+
+        /* --- 3D ENGINE --- */
+        function init3D() {
+            scene = new THREE.Scene(); scene.background = new THREE.Color(0x87CEEB); scene.fog = new THREE.FogExp2(0x87CEEB, 0.001);
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); 
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio); 
+            renderer.shadowMap.enabled = true; 
+            renderer.setClearColor(0x87CEEB); 
+            document.body.appendChild(renderer.domElement);
+
+            const sun = new THREE.DirectionalLight(0xfff0dd, 1.3); sun.position.set(500, 1000, 500); sun.castShadow = true; 
+            sun.shadow.mapSize.width=2048; sun.shadow.mapSize.height=2048; 
+            sun.shadow.camera.top=1500; sun.shadow.camera.bottom=-1500; sun.shadow.camera.left=-1500; sun.shadow.camera.right=1500;
+            scene.add(sun); scene.add(new THREE.HemisphereLight(0x87CEEB, 0x444444, 0.7));
+
+            createIsland(); 
+            createWater();
+            createClouds();
+            createBase(); 
+            createRainforest(); 
+            createPinkForest(); 
+            createDesertStructures(); 
+            createLava(); // UPDATED LAVA
+            createNPCs(); // ADDED SWARM
+
+            drone = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 3), new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.8, roughness: 0.4 })); body.castShadow = true; drone.add(body);
+            const armGeo = new THREE.CylinderGeometry(0.1, 0.1, 4.5);
+            const arm1 = new THREE.Mesh(armGeo, body.material); arm1.rotation.y=Math.PI/4; arm1.rotation.z=Math.PI/2; arm1.position.y=-0.1; drone.add(arm1);
+            const arm2 = arm1.clone(); arm2.rotation.y=-Math.PI/4; drone.add(arm2);
+            
+            // Front Props are at Z: -1.5 (Remember ThreeJS -Z is Forward)
+            [{x:1.5, z:1.5}, {x:-1.5, z:-1.5}, {x:1.5, z:-1.5}, {x:-1.5, z:1.5}].forEach(p => {
+                const m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 8), new THREE.MeshStandardMaterial({color:0x222222})); 
+                m.position.set(p.x, 0.1, p.z); drone.add(m);
+                const prop = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.02, 0.2), new THREE.MeshStandardMaterial({color:0x111111})); 
+                prop.position.set(p.x, 0.3, p.z); drone.add(prop); props.push(prop);
+                const led = new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,0.1,8), new THREE.MeshBasicMaterial({color:0x00d2ff})); 
+                led.position.set(p.x, -0.2, p.z); drone.add(led);
+            });
+
+            // --- CAMERA SETUP FOR TRUE FPV ---
+            // Widen FOV to 100 to catch props in corners
+            camera = new THREE.PerspectiveCamera(100, window.innerWidth/window.innerHeight, 0.1, 5000);
+            drone.add(camera);
+            drone.position.set(0, 50, 0); scene.add(drone);
+
+            updateCameraPosition(); // Set initial position
+
+            setupControls(); animate();
+            window.addEventListener('resize', () => { renderer.setSize(window.innerWidth, window.innerHeight); camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); });
+        }
+
+        function createNPCs() {
+            // 1. CREATE INSTANCED MESH DRONES (The "Hero" Swarm - 4000 units)
+            // Using a simple Tetrahedrons for performance, visually distinctive
+            const geo = new THREE.ConeGeometry(2, 4, 3);
+            geo.rotateX(Math.PI/2); 
+            const mat = new THREE.MeshStandardMaterial({color: 0x00f0ff, emissive: 0x002244});
+            npcMesh = new THREE.InstancedMesh(geo, mat, NPC_COUNT_MESH);
+            npcMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); // We will update this
+            
+            for(let i=0; i<NPC_COUNT_MESH; i++){
+                // Store velocity and phase for each drone
+                const x = (Math.random()-0.5)*MAP_SIZE;
+                const z = (Math.random()-0.5)*MAP_SIZE;
+                const y = 50 + Math.random()*200;
+                npcData.push({
+                    pos: new THREE.Vector3(x, y, z),
+                    vel: new THREE.Vector3((Math.random()-0.5)*2, 0, (Math.random()-0.5)*2),
+                    sway: Math.random() * Math.PI
+                });
+                const dummy = new THREE.Object3D();
+                dummy.position.set(x,y,z);
+                dummy.updateMatrix();
+                npcMesh.setMatrixAt(i, dummy.matrix);
+            }
+            scene.add(npcMesh);
+
+            // 2. CREATE PARTICLE SWARM (The "Background" Army - 96,000 units)
+            const starGeo = new THREE.BufferGeometry();
+            const starPos = [];
+            for(let i=0; i<NPC_COUNT_STARS; i++) {
+                starPos.push((Math.random()-0.5)*MAP_SIZE*1.5); // Wider spread
+                starPos.push(30 + Math.random()*400);
+                starPos.push((Math.random()-0.5)*MAP_SIZE*1.5);
+            }
+            starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+            const starMat = new THREE.PointsMaterial({color: 0xff00ff, size: 4, sizeAttenuation: false}); // Attenuation false for performance "pixel" look
+            npcStars = new THREE.Points(starGeo, starMat);
+            scene.add(npcStars);
+        }
+
+        function updateSwarm() {
+            if(!npcMesh) return;
+
+            const dummy = new THREE.Object3D();
+            
+            // Update the Instanced Mesh (4000 units)
+            // We loop and update geometry. This is heavy but 4000 is manageable on modern JS engines.
+            for(let i=0; i<NPC_COUNT_MESH; i++) {
+                const d = npcData[i];
+                d.pos.add(d.vel);
+                d.pos.y += Math.sin(Date.now()*0.001 + d.sway) * 0.2; // Hover
+
+                // Wrap around map
+                if(d.pos.x > MAP_SIZE/2) d.pos.x = -MAP_SIZE/2;
+                if(d.pos.x < -MAP_SIZE/2) d.pos.x = MAP_SIZE/2;
+                if(d.pos.z > MAP_SIZE/2) d.pos.z = -MAP_SIZE/2;
+                if(d.pos.z < -MAP_SIZE/2) d.pos.z = MAP_SIZE/2;
+
+                dummy.position.copy(d.pos);
+                // Look at velocity
+                dummy.lookAt(d.pos.clone().add(d.vel));
+                dummy.updateMatrix();
+                npcMesh.setMatrixAt(i, dummy.matrix);
+            }
+            npcMesh.instanceMatrix.needsUpdate = true;
+
+            // Update the Particles (96,000 units)
+            // Just move the entire cloud slightly to fake movement, or specific attribute drift
+            // Rotating the whole group is cheapest
+            npcStars.rotation.y += 0.0005; 
+        }
+
+        function createLava() {
+            // High segment geometry for smooth noise coloring
+            const geo = new THREE.CircleGeometry(160, 64);
+            geo.rotateX(-Math.PI/2);
+            
+            // Allow vertex colors
+            const mat = new THREE.MeshBasicMaterial({ vertexColors: true });
+            lavaMesh = new THREE.Mesh(geo, mat);
+            
+            // RAISE LAVA TO RIM (Approx Height 360)
+            lavaMesh.position.set(0, 360, 0); 
+            scene.add(lavaMesh);
+            
+            // Lava Glow Light (Raised to match)
+            lavaLight = new THREE.PointLight(0xff5500, 2, 600);
+            lavaLight.position.set(0, 400, 0);
+            scene.add(lavaLight);
+        }
+
+        function getBiome(x, z) {
+            const dist = Math.sqrt(x*x + z*z);
+            if(dist < 600) return 'VOLCANO';
+            if(x < 0 && z < 0) return 'SNOW'; 
+            if(x > 0 && z < 0) return 'RAINFOREST'; 
+            if(x > 0 && z > 0) return 'PINK_ALPINE'; 
+            return 'DESERT'; 
+        }
+
+        function getIslandHeight(x, z) {
+            const dist = Math.sqrt(x*x + z*z);
+            const biome = getBiome(x, z);
+            let h = 0;
+
+            const distBase = Math.sqrt((x-BASE_X)**2 + (z-BASE_Z)**2);
+            if(distBase < 150) return 35; 
+
+            let mask = 1 - Math.min(1, dist / 1800); mask = Math.pow(mask, 0.5);
+
+            if(biome === 'VOLCANO') {
+                h = 500 - (dist * 0.8); if(dist<150) h=50; 
+            } else if(biome === 'SNOW') {
+                h = Math.abs(Math.sin(x*0.005)*Math.sin(z*0.005))*300 + Math.sin(x*0.01)*50;
+            } else if(biome === 'RAINFOREST') {
+                h = Math.sin(x*0.003+z*0.003)*120 + 20;
+            } else if(biome === 'PINK_ALPINE') {
+                h = 80 + Math.sin(x*0.01)*60;
+            } else { 
+                h = Math.sin(x*0.01+z*0.02)*30; 
+            }
+            return Math.max(0, h * mask);
+        }
+
+        function createIsland() {
+            const geo = new THREE.PlaneGeometry(MAP_SIZE, MAP_SIZE, 150, 150); geo.rotateX(-Math.PI/2);
+            const pos = geo.attributes.position; const colors = [];
+            for(let i=0; i<pos.count; i++){
+                const x = pos.getX(i); const z = pos.getZ(i);
+                const h = getIslandHeight(x, z);
+                pos.setY(i, h);
+                
+                const biome = getBiome(x, z);
+                const distBase = Math.sqrt((x-BASE_X)**2 + (z-BASE_Z)**2);
+
+                if(distBase < 150) {
+                    colors.push(0.3, 0.3, 0.35); 
+                } else if(biome === 'VOLCANO') {
+                    colors.push(h>350?0.8:0.1, h>350?0.2:0.05, 0.05); 
+                } else if(biome === 'SNOW') {
+                    colors.push(h>100?0.95:0.4, h>100?0.95:0.4, h>100?1.0:0.45); 
+                } else if(biome === 'RAINFOREST') {
+                    colors.push(0.02, 0.3, 0.02); 
+                } else if(biome === 'PINK_ALPINE') {
+                    colors.push(1.0, 0.4, 0.7); 
+                } else { 
+                    colors.push(0.9, 0.8, 0.5); 
+                }
+            }
+            geo.computeVertexNormals(); geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            terrainMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true }));
+            terrainMesh.receiveShadow = true; scene.add(terrainMesh);
+        }
+
+        function createBase() {
+            const g = new THREE.Group(); g.position.set(BASE_X, 35, BASE_Z); 
+            const pad = new THREE.Mesh(new THREE.CylinderGeometry(50, 50, 2, 32), new THREE.MeshStandardMaterial({color:0x333333})); g.add(pad);
+            const tow = new THREE.Mesh(new THREE.BoxGeometry(10, 80, 10), new THREE.MeshStandardMaterial({color:0x555555})); tow.position.set(40, 40, -40); g.add(tow);
+            const l = new THREE.PointLight(0xff0000, 2, 300); l.position.set(40, 85, -40); g.add(l);
+            scene.add(g);
+        }
+
+        function createRainforest() {
+            const geo = new THREE.ConeGeometry(8, 60, 6); 
+            const mat = new THREE.MeshStandardMaterial({color:0x004400});
+            const mesh = new THREE.InstancedMesh(geo, mat, 1000);
+            const dummy = new THREE.Object3D();
+            let c=0;
+            for(let i=0; i<3000; i++) {
+                const x = Math.random()*1500 + 200; const z = -Math.random()*1500 - 200; 
+                const h = getIslandHeight(x,z);
+                if(h>15 && h<200) {
+                    dummy.position.set(x, h+30, z); dummy.scale.set(1, 1+Math.random(), 1); dummy.updateMatrix();
+                    mesh.setMatrixAt(c++, dummy.matrix);
+                    if(c>=1000) break;
+                }
+            }
+            mesh.castShadow=true; scene.add(mesh);
+        }
+
+        function createPinkForest() {
+            const geo = new THREE.ConeGeometry(5, 20, 5); 
+            const mat = new THREE.MeshStandardMaterial({color:0xcc00cc}); 
+            const mesh = new THREE.InstancedMesh(geo, mat, 800);
+            const dummy = new THREE.Object3D();
+            let c=0;
+            for(let i=0; i<3000; i++) {
+                const x = Math.random()*1500 + 200; const z = Math.random()*1500 + 200; 
+                const h = getIslandHeight(x,z);
+                if(h>15 && h<200) {
+                    dummy.position.set(x, h+10, z); dummy.updateMatrix();
+                    mesh.setMatrixAt(c++, dummy.matrix);
+                    if(c>=800) break;
+                }
+            }
+            mesh.castShadow=true; scene.add(mesh);
+        }
+
+        function createDesertStructures() {
+            const geo = new THREE.ConeGeometry(20, 30, 4); 
+            const mat = new THREE.MeshStandardMaterial({color:0xddaa55});
+            for(let i=0; i<10; i++) {
+                const m = new THREE.Mesh(geo, mat);
+                const x = -Math.random()*1500 - 200; const z = Math.random()*1500 + 200; 
+                const h = getIslandHeight(x,z);
+                m.position.set(x, h+15, z);
+                m.castShadow=true;
+                scene.add(m);
+            }
+        }
+
+        function createWater() {
+            const geo = new THREE.PlaneGeometry(MAP_SIZE*1.2, MAP_SIZE*1.2); geo.rotateX(-Math.PI/2);
+            waterMesh = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({ color: 0x006994, transparent: true, opacity: 0.65, shininess: 80 }));
+            waterMesh.position.y = WATER_LEVEL; scene.add(waterMesh);
+        }
+
+        function createClouds() {
+            cloudGroup = new THREE.Group();
+            const geo = new THREE.BoxGeometry(30, 10, 20);
+            const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
+            for(let i=0; i<30; i++) {
+                const c = new THREE.Group();
+                for(let j=0; j<4; j++) {
+                    const m = new THREE.Mesh(geo, mat); m.position.set((Math.random()-0.5)*30, (Math.random()-0.5)*10, (Math.random()-0.5)*20);
+                    m.scale.set(1+Math.random(), 1, 1+Math.random()); m.castShadow = true; c.add(m);
+                }
+                c.position.set((Math.random()-0.5)*3000, 300 + Math.random()*100, (Math.random()-0.5)*3000);
+                cloudGroup.add(c);
+            }
+            scene.add(cloudGroup);
+        }
+
+        function spawnWaypoint(pos) {
+            if(waypointMesh) scene.remove(waypointMesh);
+            const geo = new THREE.CylinderGeometry(1, 1, 400, 8); geo.translate(0, 200, 0);
+            waypointMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffcc00, transparent:true, opacity:0.4 }));
+            waypointMesh.position.copy(pos); scene.add(waypointMesh);
+            waypoint = pos;
+        }
+
+        function updateStory() {
+            if(activeMode !== 'story') return;
+            if(storyStage === 1) {
+                if(drone.position.distanceTo(new THREE.Vector3(BASE_X, drone.position.y, BASE_Z)) < 150) {
+                    storyStage = 2; scene.remove(waypointMesh); setObjective("DESTROY 4 DRONES");
+                    for(let i=0; i<4; i++) {
+                        const e = new THREE.Mesh(new THREE.OctahedronGeometry(2), new THREE.MeshStandardMaterial({color:0xff3b30}));
+                        e.position.set(BASE_X+Math.cos(i*1.5)*200, 100, BASE_Z+Math.sin(i*1.5)*200);
+                        scene.add(e); enemies.push({mesh:e});
+                    }
+                }
+            } else if (storyStage === 2) {
+                if(enemies.length === 0) {
+                    storyStage = 3; setObjective("DESTROY CORE");
+                    bossCore = new THREE.Mesh(new THREE.IcosahedronGeometry(10), new THREE.MeshStandardMaterial({color:0x000000, emissive:0xff0000, wireframe:true}));
+                    bossCore.position.set(0, 450, 0); scene.add(bossCore); bossCore.hp = 10;
+                    spawnWaypoint(new THREE.Vector3(0,360,0));
+                }
+            } else if (storyStage === 3) {
+                 if(bossCore) { bossCore.rotation.y += 0.02; if(bossCore.hp<=0) { scene.remove(bossCore); bossCore=null; document.getElementById('mission-complete').style.display='flex'; }}
+            }
+        }
+
+        function fireWeapon() {
+            if(!isMotorOn || crashState > 0) return;
+            const m = new THREE.Mesh(new THREE.SphereGeometry(0.5), new THREE.MeshBasicMaterial({color:0x00ff00}));
+            m.position.copy(drone.position).sub(new THREE.Vector3(0,0.5,0));
+            scene.add(m);
+            
+            let dir = new THREE.Vector3(0,0,-1).applyQuaternion(drone.quaternion).normalize();
+            let target = null;
+            let bestAngle = 0.5; 
+
+            enemies.forEach(e => {
+                if(!e.mesh.parent) return;
+                const toEnemy = e.mesh.position.clone().sub(drone.position).normalize();
+                const angle = dir.angleTo(toEnemy);
+                if(angle < bestAngle) { bestAngle = angle; target = e.mesh; }
+            });
+            if(bossCore && dir.angleTo(bossCore.position.clone().sub(drone.position).normalize()) < 0.5) target = bossCore;
+
+            projectiles.push({ mesh:m, v: dir.multiplyScalar(8), target: target, l:200 });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if(crashState === 2) return; 
+
+            document.getElementById('speed-stat').innerText = Math.round(velocity.length()*50);
+
+            const limit = MAP_SIZE/2 - 100;
+            if(Math.abs(drone.position.x) > limit) { velocity.x *= -0.8; drone.position.x = Math.sign(drone.position.x) * limit; }
+            if(Math.abs(drone.position.z) > limit) { velocity.z *= -0.8; drone.position.z = Math.sign(drone.position.z) * limit; }
+
+            if(isMotorOn && crashState === 0) {
+                // MIX KEYBOARD AND TOUCH
+                let cmdP = input.p;
+                let cmdR = input.r;
+                let cmdY = input.y;
+                let cmdT = input.t;
+
+                // Apply keyboard overrides if keys are pressed
+                if(keyState.p !== 0) cmdP = keyState.p;
+                if(keyState.r !== 0) cmdR = keyState.r;
+                if(keyState.y !== 0) cmdY = keyState.y;
+                if(keyState.t !== 0) cmdT = keyState.t;
+
+                let thr = cmdT;
+                if(activeMode === 'normal' || activeMode === 'gyro') thr = (cmdT+1)/2; 
+                
+                drone.rotateX(cmdP*0.04); drone.rotateZ(-cmdR*0.04); drone.rotateY(-cmdY*0.02);
+                velocity.add(new THREE.Vector3(0,1,0).applyQuaternion(drone.quaternion).multiplyScalar(thr * 0.07));
+            } else if(crashState === 1) {
+                drone.rotation.x += 0.1; drone.rotation.z += 0.2; 
+            } else {
+                drone.rotation.x += angularVel.x; drone.rotation.y += angularVel.y; drone.rotation.z += angularVel.z;
+                angularVel.multiplyScalar(0.95);
+            }
+            velocity.y -= 0.015; velocity.multiplyScalar(0.985); drone.position.add(velocity);
+
+            const spinSpeed = isMotorOn ? 0.5 + (velocity.length() * 0.5) : Math.max(0, velocity.length());
+            props.forEach(p => p.rotation.y += spinSpeed);
+
+            const h = getIslandHeight(drone.position.x, drone.position.z);
+            if(drone.position.y < h + 1.5) {
+                const impact = Math.abs(velocity.y);
+                drone.position.y = h + 1.5;
+                if(impact > 0.4) {
+                    velocity.multiplyScalar(0.5); velocity.y = -velocity.y;
+                    if(impact < 0.8) {
+                    } else if(impact < 1.5) {
+                        crashState = 1;
+                        document.getElementById('glitch-overlay').style.display = 'block';
+                        setTimeout(() => { crashState=0; document.getElementById('glitch-overlay').style.display='none'; drone.rotation.set(0,0,0); }, 1000);
+                    } else {
+                        crashState = 2;
+                        isMotorOn = false;
+                        document.getElementById('crash-overlay').style.display = 'flex';
+                    }
+                } else { velocity.set(0,0,0); }
+            }
+
+            if(waterMesh) waterMesh.position.y = WATER_LEVEL + Math.sin(Date.now()*0.001)*0.5;
+            if(cloudGroup) cloudGroup.rotation.y += 0.0002;
+            
+            // --- NEW LAVA ANIMATION (Procedural Color Noise) ---
+            if(lavaMesh) {
+                const time = Date.now() * 0.0008;
+                const colors = [];
+                const pos = lavaMesh.geometry.attributes.position;
+                
+                for(let i=0; i<pos.count; i++){
+                    const x = pos.getX(i);
+                    const z = pos.getZ(i);
+                    
+                    // Procedural Noise for flow
+                    const n = Math.sin(x*0.05 + time) * Math.cos(z*0.05 + time) + Math.sin(x*0.1 + z*0.1 + time*1.5)*0.5;
+                    
+                    // Center is hotter (brighter), edges cooler
+                    const dist = Math.sqrt(x*x + z*z);
+                    const heat = (1.0 - (dist / 160)) + (n * 0.3);
+
+                    let r, g, b;
+                    
+                    if(heat > 0.8) { // White Hot Center
+                        r=1; g=1; b=0.5;
+                    } else if (heat > 0.5) { // Bright Orange
+                        r=1; g=0.8; b=0;
+                    } else if (heat > 0.3) { // Red Magma
+                        r=0.8; g=0.1; b=0;
+                    } else { // Dark Crust
+                        r=0.1; g=0; b=0;
+                    }
+                    colors.push(r, g, b);
+                }
+                lavaMesh.geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+                lavaMesh.geometry.attributes.color.needsUpdate = true;
+            }
+
+            updateStory();
+            updateSwarm(); // UPDATE 100k DRONES
+
+            for(let i=projectiles.length-1; i>=0; i--) {
+                const p = projectiles[i]; 
+                if(p.target && p.target.parent) {
+                    const desired = p.target.position.clone().sub(p.mesh.position).normalize().multiplyScalar(8);
+                    p.v.lerp(desired, 0.2); 
+                }
+                p.mesh.position.add(p.v); p.l--;
+                
+                let hit = false;
+                if(activeMode === 'story' || activeMode === 'normal') { 
+                    for(let j=enemies.length-1; j>=0; j--) {
+                        if(enemies[j].mesh.parent && p.mesh.position.distanceTo(enemies[j].mesh.position) < 8) {
+                            scene.remove(enemies[j].mesh); enemies.splice(j,1); hit=true; break;
+                        }
+                    }
+                    if(bossCore && p.mesh.position.distanceTo(bossCore.position) < 15) { bossCore.hp--; hit=true; }
+                }
+                if(hit || p.l<=0) { scene.remove(p.mesh); projectiles.splice(i,1); }
+            }
+
+            let locked = false;
+            let fwd = new THREE.Vector3(0,0,-1).applyQuaternion(drone.quaternion);
+            enemies.forEach(e => {
+                if(!e.mesh.parent) return;
+                if(fwd.angleTo(e.mesh.position.clone().sub(drone.position).normalize()) < 0.5) locked = true;
+            });
+            document.getElementById('tracker-lock').style.display = locked ? 'block' : 'none';
+
+            renderer.render(scene, camera);
+        }
+
+        /* --- UTILS --- */
+        function toggleCamera() { isFPV=!isFPV; updateCameraPosition(); }
+        
+        function updateCameraPosition() { 
+            if(isFPV) {
+                // TRUE FPV
+                camera.position.set(0, 0.4, -0.8);
+            } else {
+                // Third Person
+                camera.position.set(0, 1.5, 4); 
+            }
+        }
+        
+        function setupControls() {
+            const bind = (id, axis) => {
+                const el=document.getElementById(id), kn=el.firstElementChild; 
+                let sx=0, sy=0;
+                let targetX = 0, targetY = 0;
+                let currentX = 0, currentY = 0;
+                let animationFrame;
+
+                const smoothMove = () => {
+                    currentX += (targetX - currentX) * 0.3; 
+                    currentY += (targetY - currentY) * 0.3;
+                    kn.style.transform = `translate(${currentX}px,${currentY}px)`; 
+                    
+                    if(axis==='L'){ input.y = currentX/45; input.t = -currentY/45; } 
+                    else { input.r = currentX/45; input.p = currentY/45; }
+
+                    if(Math.abs(targetX-currentX) > 0.1 || Math.abs(targetY-currentY) > 0.1) {
+                          animationFrame = requestAnimationFrame(smoothMove);
+                    }
+                };
+
+                const processTouch = (t) => {
+                      let dx = t.clientX - sx, dy = t.clientY - sy; 
+                      let d = Math.sqrt(dx*dx+dy*dy); 
+                      if(d > 45) { let r = 45/d; dx*=r; dy*=r; } 
+                      targetX = dx; targetY = dy;
+                      cancelAnimationFrame(animationFrame);
+                      smoothMove();
+                };
+
+                el.addEventListener('touchstart',e=>{ 
+                    e.preventDefault(); 
+                    const r = el.getBoundingClientRect(); 
+                    sx = r.left + r.width/2; sy = r.top + r.height/2; 
+                    if(e.targetTouches.length>0) processTouch(e.targetTouches[0]); 
+                });
+
+                el.addEventListener('touchmove',e=>{ 
+                    e.preventDefault(); 
+                    if(e.targetTouches.length>0) processTouch(e.targetTouches[0]); 
+                });
+
+                el.addEventListener('touchend',e=>{ 
+                    e.preventDefault(); 
+                    targetX = 0; targetY = 0;
+                    kn.style.transform='translate(0,0)';
+                    if(axis==='L'){ input.y=0; input.t=0; } else { input.r=0; input.p=0; }
+                });
+            };
+            bind('stick-l','L'); bind('stick-r','R');
+        }
+
+        /* --- KEYBOARD CONTROLS FOR LAPTOP --- */
+        function setupKeyboardControls() {
+            window.addEventListener('keydown', (e) => {
+                if(e.repeat) return;
+                switch(e.key) {
+                    // LEFT HAND (Throttle & Yaw)
+                    case 'w': case 'W': keyState.t = 1; break;  // Throttle Up
+                    case 's': case 'S': keyState.t = -1; break; // Throttle Down
+                    case 'a': case 'A': keyState.y = -1; break; // Yaw Left
+                    case 'd': case 'D': keyState.y = 1; break;  // Yaw Right
+
+                    // RIGHT HAND (Pitch & Roll) - ARROWS
+                    case 'ArrowUp': keyState.p = -1; break;    // Pitch Forward
+                    case 'ArrowDown': keyState.p = 1; break;   // Pitch Back
+                    case 'ArrowLeft': keyState.r = -1; break;  // Roll Left
+                    case 'ArrowRight': keyState.r = 1; break;  // Roll Right
+
+                    // ACTIONS
+                    case ' ': fireWeapon(); break; // Space to fire
+                    case 'e': case 'E': togglePower(); break; // E for Engine
+                    case 'c': case 'C': toggleCamera(); break; // C for Camera
+                    case 'Escape': goToMenu(); break; // Esc for Menu
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                switch(e.key) {
+                    case 'w': case 'W': if(keyState.t === 1) keyState.t = 0; break;
+                    case 's': case 'S': if(keyState.t === -1) keyState.t = 0; break;
+                    case 'a': case 'A': if(keyState.y === -1) keyState.y = 0; break;
+                    case 'd': case 'D': if(keyState.y === 1) keyState.y = 0; break;
+                    
+                    case 'ArrowUp': if(keyState.p === -1) keyState.p = 0; break;
+                    case 'ArrowDown': if(keyState.p === 1) keyState.p = 0; break;
+                    case 'ArrowLeft': if(keyState.r === -1) keyState.r = 0; break;
+                    case 'ArrowRight': if(keyState.r === 1) keyState.r = 0; break;
+                }
+            });
+        }
+    </script>
+</body>
+</html>
